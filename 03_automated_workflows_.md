@@ -31,6 +31,18 @@ They work like this:
 
 These workflows ensure that dynamic content, like the weather in your `README.md` or updated fuel prices, stays fresh and current by coordinating all the necessary steps automatically.
 
+The current repository has five workflows:
+
+| Workflow | Schedule | Responsibility |
+| :--- | :--- | :--- |
+| `detailed_weather.yml` | Hourly at minute 25 | Cache current, marine, astronomy, and forecast JSON |
+| `update-readme.yml` | Hourly at minute 20 | Rebuild the README and contribution quest log |
+| `update-humour.yml` | Every three hours | Refresh the cached humorous response, with fallback handling |
+| `download-fuel-price.yml` | Every 24 hours | Cache petrol and diesel prices |
+| `contributor-graph.yml` | Every 24 hours | Regenerate light and dark Breakout SVGs |
+
+Each workflow also supports `workflow_dispatch` for manual runs. Repository-writing jobs share the `profile-content-writes` concurrency group with `cancel-in-progress: false`, preventing them from writing at the same time.
+
 ### Key Parts of an Automated Workflow
 
 An automated workflow file (which is written in a simple format called YAML) has a few main ingredients:
@@ -68,7 +80,7 @@ jobs: # 3. What tasks should be done?
     runs-on: ubuntu-latest # 4. Use a standard Linux computer
 
     steps: # 5. What are the individual steps?
-      - uses: actions/checkout@v3 # Get all our project files
+      - uses: actions/checkout@v5 # Get all our project files
 
       - name: Generate README from template
         run: cp README.md.template README.md # Start with a fresh template
@@ -96,9 +108,9 @@ jobs: # 3. What tasks should be done?
 *   `jobs: update-readme:`: We have one main job called `update-readme`.
 *   `runs-on: ubuntu-latest`: GitHub will get a fresh, clean computer (running Ubuntu Linux) to perform these tasks.
 *   `steps:`: This is the list of individual actions our workflow will take:
-    *   `uses: actions/checkout@v3`: This step is essential! It tells GitHub to download all the files from your project (your code, scripts, templates) onto the temporary computer it's using.
+    *   `uses: actions/checkout@v5`: This step is essential! It tells GitHub to download all the files from your project (your code, scripts, templates) onto the temporary computer it's using.
     *   `name: Generate README from template` and `run: cp README.md.template README.md`: This copies the `README.md.template` blueprint to a new `README.md` file, clearing out any old data.
-    *   `name: Generate fuel cards and update README` and `run: ./scripts/generate_fuel_cards.sh`: This executes our "smart robot" script from Chapter 1. Remember, this script fetches fuel prices and replaces the `[fuel_price]` placeholder.
+    *   `name: Generate fuel cards and update README` and `run: ./scripts/generate_fuel_cards.sh`: This executes our "smart robot" script from Chapter 1. It reads the cached fuel-price JSON and replaces the `[fuel_price]` placeholder.
     *   `name: Commit changes to GitHub` and the `run` commands: After the `README.md` is updated, these commands act like you saving and uploading the file.
         *   `git config user.name ...` and `git config user.email ...`: Sets up the "bot" identity for committing changes.
         *   `git add .`: Stages all changes.
@@ -116,7 +128,7 @@ sequenceDiagram
     participant Workflow as update-readme.yml
     participant Repo as Your GitHub Repository
     participant Script as generate_fuel_cards.sh
-    participant ExternalAPI as Fuel Price API
+    participant Cache as Cached fuel JSON
 
     Time->>GHA: (Cron Schedule Trigger)
     Note over GHA: "Time to run 'Update Readme File' workflow!"
@@ -127,8 +139,8 @@ sequenceDiagram
     GHA->>Repo: Creates fresh README.md
     Workflow->>GHA: "Run fuel cards script"
     GHA->>Script: Executes generate_fuel_cards.sh
-    Script->>ExternalAPI: Fetches fuel prices
-    ExternalAPI-->>Script: Sends price data
+    Script->>Cache: Reads petrol and diesel prices
+    Cache-->>Script: Returns Kolkata records
     Script->>Repo: Updates README.md with prices
     Workflow->>GHA: "Commit and Push changes"
     GHA->>Repo: Uploads updated README.md
@@ -157,7 +169,7 @@ jobs:
   download-fuel-price:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v5
 
       - name: Fetch diesel fuel price API data
         run: |

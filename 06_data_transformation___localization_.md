@@ -153,16 +153,16 @@ echo "Localized Text: $FINAL_BENGALI_TEXT"
     *   `.day_text`: From the selected object, it extracts the value of `day_text`.
 *   The `if` statement then simply chooses between `BNG_DAY_TEXT` and `BNG_NIT_TEXT` depending on whether it's daytime (`ISDAY` is 1) or nighttime.
 
-#### Step 4: Updating the README (`sed` for Replacement)
+#### Step 4: Updating the README (Shared Renderer)
 
-Finally, we use `sed` to replace the placeholder in `README.md` with our localized text, similar to how we updated fuel prices in [Chapter 1: Dynamic README Generation](01_dynamic_readme_generation_.md).
+Finally, we use the shared renderer to replace the placeholder in `README.md` with our localized text, similar to how we updated fuel prices in [Chapter 1: Dynamic README Generation](01_dynamic_readme_generation_.md).
 
 ```bash
 # Replace the placeholder with the final Bengali text
-sed -i "s#\[todays_condition_in_bengali\]#$FINAL_BENGALI_TEXT#g" README.md
+bash scripts/render_readme.sh replace '[todays_condition_in_bengali]' "$FINAL_BENGALI_TEXT"
 echo "✅ README.md updated with Bengali weather condition!"
 ```
-*`Snippet for sed replacement`*
+*`Snippet using the shared replacement helper`*
 
 ### Under the Hood: The Transformation & Localization Process
 
@@ -211,9 +211,9 @@ The `Update Weather` step in the `update-readme.yml` workflow combines all these
           
           # Replace placeholder based on day/night (Step 4)
           if [ "$ISDAY" -eq "1" ]; then
-              sed -i "s#\[todays_condition_in_bengali\]#$BNG_DAY_TEXT#g" README.md
+              bash scripts/render_readme.sh replace '[todays_condition_in_bengali]' "$BNG_DAY_TEXT"
           else
-              sed -i "s#\[todays_condition_in_bengali\]#$BNG_NIT_TEXT#g" README.md
+              bash scripts/render_readme.sh replace '[todays_condition_in_bengali]' "$BNG_NIT_TEXT"
           fi
 
           # ... (Other transformations like AQI, hourly forecast table, etc.) ...

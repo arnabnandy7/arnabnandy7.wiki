@@ -60,8 +60,8 @@ DIESEL_PRICE="88.25" # From some external source
 # Create the line we want to put into the README
 FUEL_LINE="⛽ Petrol: ₹${PETROL_PRICE} 🔺 🛢️ Diesel: ₹${DIESEL_PRICE} ➖"
 
-# Find "[fuel_price]" in README.md and replace it
-sed -i "s#\[fuel_price\]#${FUEL_LINE}#g" README.md
+# Replace the literal placeholder through the shared renderer
+bash scripts/render_readme.sh replace '[fuel_price]' "$FUEL_LINE"
 echo "✅ Updated README with fuel prices!"
 ```
 *`scripts/generate_fuel_cards.sh` (Simplified Snippet)*
@@ -69,15 +69,7 @@ echo "✅ Updated README with fuel prices!"
 **Explanation:**
 *   `PETROL_PRICE` and `DIESEL_PRICE`: These would be fetched from an actual fuel price API, but for simplicity, imagine they are already here.
 *   `FUEL_LINE`: This line puts together the icons, the fuel names, prices, and little arrows (🔺 for up, ➖ for no change).
-*   `sed -i "s#\[fuel_price\]#${FUEL_LINE}#g" README.md`: This is the core command!
-    *   `sed -i`: This command edits a file "in place" (`-i`).
-    *   `s#\[fuel_price\]#${FUEL_LINE}#g`: This is the "substitution" part.
-        *   `s`: Means "substitute".
-        *   `#`: We use `#` as a separator here (instead of `/`) because our `FUEL_LINE` might contain `/` characters, which would confuse `sed`.
-        *   `\[fuel_price\]`: This is what `sed` *looks for*. It finds the exact text `[fuel_price]`.
-        *   `${FUEL_LINE}`: This is what `sed` *replaces* `[fuel_price]` with.
-        *   `g`: Means "global," so it replaces *all* occurrences of `[fuel_price]` in the file.
-    *   `README.md`: This is the file that `sed` will modify.
+*   `render_readme.sh replace`: This shared helper performs a literal replacement, including multiline values, and fails if the requested placeholder does not exist.
 
 After this script runs, the `[fuel_price]` placeholder in your `README.md` will be gone, replaced by something like: `⛽ Petrol: ₹95.50 🔺 🛢️ Diesel: ₹88.25 ➖`.
 
@@ -100,7 +92,7 @@ jobs:
   update-readme:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3 # Get the project files
+      - uses: actions/checkout@v5 # Get the project files
 
       - name: Generate README from template
         run: cp README.md.template README.md # Start fresh with the blueprint
@@ -122,7 +114,7 @@ jobs:
 **Explanation:**
 *   `on: schedule`: This tells GitHub to run this set of actions automatically at a specific time (here, every hour).
 *   `cp README.md.template README.md`: This crucial step first copies our static blueprint (`README.md.template`) to create a fresh `README.md` file. This ensures we always start with the clean template before filling in new data.
-*   `./scripts/generate_fuel_cards.sh`: This command executes our "smart robot" script, which then fetches fuel prices and replaces the `[fuel_price]` placeholder in the newly created `README.md`.
+*   `./scripts/generate_fuel_cards.sh`: This command reads fuel snapshots already downloaded to `tmp/`, formats Kolkata petrol and diesel prices, and replaces the `[fuel_price]` placeholder.
 *   `Commit changes`: After all the scripts have updated `README.md`, GitHub automatically saves and uploads these changes back to the project, making your live README always current!
 
 ### Visualizing the Process
@@ -135,7 +127,7 @@ sequenceDiagram
     participant GHA as GitHub Actions
     participant Template as README.md.template
     participant Script as generate_fuel_cards.sh
-    participant ExternalAPI as Fuel Price API
+    participant Cache as Cached fuel JSON
     participant FinalREADME as README.md
     participant GitHubRepo as Your GitHub Repository
 
@@ -144,8 +136,8 @@ sequenceDiagram
     GHA->>Template: Copy blueprint
     GHA-->>FinalREADME: Creates fresh README.md
     GHA->>Script: Run fuel price robot
-    Script->>ExternalAPI: Fetch latest fuel prices
-    ExternalAPI-->>Script: Send price data
+    Script->>Cache: Read petrol and diesel prices
+    Cache-->>Script: Return Kolkata records
     Script->>FinalREADME: Find '[fuel_price]' and replace it with data
     GHA->>GitHubRepo: Commit updated README.md
     GitHubRepo-->>User: Live README is now updated!
